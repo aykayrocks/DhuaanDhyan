@@ -75,8 +75,10 @@ The models are there to measure how much weather is *associated* with PM2.5. The
 **Fires (NASA FIRMS, 269,741 VIIRS detections in Punjab, Haryana, Delhi, western UP and the foothills, 2022–2024):**
 in winter, the third of days with the most fires upwind of Delhi have a median PM2.5 of 194 µg/m³, against 158
 on days with the fewest. Fire counts improve the model a little (R² 0.64 → 0.70). The clearest lesson is about
-**interaction**. May has almost as many fires as November, but PM2.5 is half as high (79 vs 224 µg/m³),
-because in May the boundary layer is deep and the air disperses what is emitted. Emissions matter most
+**interaction**. May sees about three-quarters as many fires across the region as November, yet only about a third of the
+PM2.5 (79 vs 224 µg/m³). In May the air mixes about 2.5 times higher (mean boundary layer 907 m vs 367 m) and
+disperses what is emitted. Fewer of May's fires sit upwind of Delhi (about half as many as in November), so wind
+direction plays a part too. Emissions matter most
 when the weather traps them. Fire counts are a *potential source indicator*, not a measured contribution.
 
 ## 3. Datasets (all open; please credit them)
