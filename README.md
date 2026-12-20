@@ -1,38 +1,187 @@
-# DhuaanDhyan (धुआँ ध्यान)
+# DhuaanDhyan (धुआँ ध्यान) · Why does Delhi's winter air turn toxic?
 
-Research prototype: why does Delhi get severe winter PM2.5, and how do emissions, transport and
-accumulation (boundary layer, stagnation) interact? Built for WeMakeDevs AWS Winter Hacks 2026.
+*"Dhuaan" means smoke, and "dhyan" means attention.*
+
+DhuaanDhyan is a research prototype built for **WeMakeDevs × AWS Winter Hacks 2026** (17–20 Dec 2026). It
+puts three years of real, open air-quality and weather data for Delhi side by side, so you can see **which
+conditions come with the city's worst winter pollution**. It is also careful to say what the data can and
+cannot prove.
+
+- **Live API (AWS):** https://b3zp078qob.execute-api.ap-southeast-2.amazonaws.com/summary
+  (other routes: `/health`, `/seasonal`, `/correlations`, `/conditional`, `/episodes`, `/model`, `/timeseries`)
+- **Dashboard:** Streamlit app in `dashboard/app.py`. It can read from local files or from the AWS API.
+
+---
+
+## 1. The problem
+
+Every winter (November to February), Delhi's fine-particle pollution (PM2.5) rises to several times India's
+safe limit. Public debate tends to blame **one** cause at a time: crop-stubble fires in Punjab and Haryana,
+traffic, firecrackers, or "the weather". In reality, three things interact:
+
+| Factor | What it means | Data used here |
+|---|---|---|
+| **A. Emissions** | What is put into the air | Ground monitors (CPCB). Satellite fire detections (NASA FIRMS) are optional. |
+| **B. Transport** | Where the wind carries it | Wind speed and direction from ERA5 reanalysis |
+| **C. Accumulation** | Whether it gets trapped near the ground | Boundary-layer height (PBLH), ventilation coefficient (PBLH × wind), temperature, humidity, rain |
+
+DhuaanDhyan joins these into one clean daily dataset for Delhi (2022–2024). It then asks: *how different
+is winter, and do days with stagnant, shallow air really line up with the worst pollution?*
+
+## 2. Key findings (Delhi, 2 Jan 2022 – 31 Dec 2024, 1,095 days, 39 CPCB stations)
+
+| Finding | Number |
+|---|---|
+| Mean PM2.5 over three years | **101 µg/m³** (India's 24-hour standard is 60) |
+| Worst single day | **592 µg/m³** |
+| Winter mean (Nov–Feb) vs monsoon mean (Jun–Sep) | **174** vs **42** µg/m³ |
+| Winter days above the 60 µg/m³ standard | **98 %** |
+| Severe episodes (3 or more days in a row above 120 µg/m³, CPCB "very poor") | **22 episodes, 286 days** |
+| Winter median PM2.5 on the calmest third vs the windiest third of days | **210** vs **118** µg/m³ |
+| Winter median PM2.5 on the least-ventilated third vs the best-ventilated third | **203** vs **118** µg/m³ |
+| Winter Spearman correlation with PM2.5: wind speed / ventilation / PBLH | ρ = **−0.56 / −0.51 / −0.34** |
+| Non-winter Spearman correlation: rain / humidity | ρ = **−0.68 / −0.65** |
+
+**In plain words:** in winter, the worst days come with still air and a shallow mixing layer, so pollution
+has nowhere to go. Outside winter, rain is what clears the air, and better ventilation does *not* lower
+PM2.5. That hints that dust and transported pollution matter more in those months. These are
+**associations**, not proof of causes (see section 7).
+
+## 3. Datasets (all open; please credit them)
+
+| Dataset | What we use | Where it comes from | Licence / citation |
+|---|---|---|---|
+| **India Air Quality Database** (XKDR Forum) | Hourly PM2.5 from **CPCB CAAQM** government monitoring stations, `city=Delhi`, 2022–2024 (≈ 950,000 hourly rows, 39 stations). US Embassy monitors are deliberately excluded. | API: https://airquality.xkdr.org (free personal key: https://airquality.xkdr.org/signup) | CC BY 4.0. Patnaik, A. (2026), *India Air Quality Database*, XKDR Forum, [doi:10.5281/zenodo.24869180](https://doi.org/10.5281/zenodo.24869180). Underlying data: Central Pollution Control Board (CPCB). |
+| **ERA5 reanalysis via Open-Meteo** | Hourly temperature, humidity, wind, pressure, rain and boundary-layer height at one point in central Delhi (28.6139 N, 77.2090 E) | Open-Meteo Historical Weather API: https://open-meteo.com/en/docs/historical-weather-api | CC BY 4.0 (Open-Meteo). ERA5 by Copernicus Climate Change Service / ECMWF. |
+| **ERA5 hourly data on single levels** (Copernicus CDS) | Boundary-layer height **only** for Jan–Jun 2024, where Open-Meteo's archive has a hole (4,368 hours) | Copernicus Climate Data Store: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels. Part was read from Google's public ARCO-ERA5 copy of the same field: https://github.com/google-research/arco-era5 | Copernicus licence. Hersbach et al. (2023), [doi:10.24381/cds.adbb2d47](https://doi.org/10.24381/cds.adbb2d47) |
+| **NASA FIRMS** (optional, not used in the current results) | VIIRS active-fire detections over Punjab, Haryana, Delhi and western UP | https://firms.modaps.eosdis.nasa.gov (free MAP_KEY) | NASA open data |
+
+**How the PBLH gap was found and filled:** Open-Meteo returns no boundary-layer height for 1 Jan – 30 Jun 2024
+for *any* ERA5 model option, and the same hole appears in London, New York and Sydney. So it is a gap in
+their archive, not a download bug. Those hours are filled from the official ERA5 for the same UTC hour, and
+nothing is ever interpolated. Every hour is tagged with its source. On 744 overlapping hours, the two sources
+agree within 1.3 m (r = 0.99999). Details: `research/dataset_audit.md` and `summary.json → pblh_fill`.
+
+Raw and processed data are **not** committed, because of size and licence terms. The commands in section 6
+download them again.
+
+## 4. How it works
 
 ```
-XKDR/CPCB hourly PM2.5 ─┐                                   ┌─ Streamlit dashboard
-ERA5 meteorology ───────┼─ clean → daily → analysis ─ results/*.json ─┤
-(NASA FIRMS, optional) ─┘   (provenance + exclusions)         └─ S3 → Lambda → API Gateway (SAM, local-first)
+ XKDR / CPCB hourly PM2.5 ─┐
+ ERA5 meteorology ─────────┼─► clean ─► daily ─► analysis ─► results/*.json ─┬─► Streamlit dashboard (local)
+ (NASA FIRMS, optional) ───┘  (provenance,              (seasonal, episodes,  │
+                               exclusions logged)       correlations, models)  └─► S3 ─► Lambda ─► API Gateway
+                                                                                       (deployed with AWS SAM)
 ```
 
-## Real data used
-- **PM2.5:** *India Air Quality Database*, XKDR Forum, CPCB CAAQM stations (CC BY 4.0; doi:10.5281/zenodo.24869180).
-  US Embassy monitors are excluded. Needs a free personal API key — see `docs/RUNBOOK.md`.
-- **Meteorology:** ERA5-based hourly reanalysis via Open-Meteo (CC BY 4.0), one point in Delhi.
-  Open-Meteo has no boundary-layer height for Jan–Jun 2024; those hours are filled from the official ERA5
-  on Copernicus CDS (`fetch-pblh-cds`, same reanalysis, same UTC hour, never interpolated). Each hour is
-  tagged with its source and `summary.json → pblh_fill` reports the fill and an overlap check.
+### 4.1 Ingestion (`src/ingestion/`)
+- `xkdr.py`: downloads PM2.5 month by month, because the API times out at 90 seconds. It saves each month
+  untouched with a `manifest.json` of URLs, SHA-256 hashes and row counts (the key itself is never saved). It
+  rejects truncated or malformed responses.
+- `meteo_openmeteo.py`: downloads the hourly ERA5 weather variables from Open-Meteo.
+- `pblh_cds.py` and `diagnose_pblh.py`: find the PBLH gap, then fetch or import ERA5 PBLH from Copernicus CDS
+  and check that it agrees with Open-Meteo where both have data.
+- `firms.py`: optional fire detections.
 
-By default, analysis requires CPCB CAAQM provenance from the XKDR download
-(`data/processed/aq_provenance.json`). Other CSV sources can be processed only with a
-user-supplied `--source-name`; their provenance remains explicitly unverified and analysis
-requires the deliberate `--allow-unverified` option. Neither path fills missing PM2.5 values.
+### 4.2 Cleaning (`src/preprocessing/`) and provenance (`src/provenance.py`)
+- A **station-day** needs at least 16 valid hours. A **city-day** is the mean of at least 5 valid stations.
+  A sensitivity table for 1, 3, 5, 8 and 10 stations is reported, so the choice is visible.
+- Negative or impossible values are removed and counted. Constant runs of 24 hours or more are flagged.
+- **Missing PM2.5 is never filled in.** Missing days stay missing.
+- Weather is converted from UTC to IST before daily averaging, to match CPCB's IST timestamps.
+- By default, analysis refuses to run unless the PM2.5 data carries verified CPCB/XKDR provenance.
 
-## Commands (PowerShell, project root)
-`python -m pip install -r requirements.txt` · `python -m pytest -q` · `python -m src.cli --help` ·
-`python -m streamlit run dashboard\app.py`. Full sequence: `docs/RUNBOOK.md`.
+### 4.3 Analysis (`src/analysis/`, `src/attribution/`, `src/models/`)
+- Seasonal summary (winter = Nov–Feb, a project definition rather than an IMD one) and severe-episode detection.
+- Spearman correlations and tertile (thirds) contrasts, computed **separately for winter and non-winter**,
+  because season confounds almost everything.
+- Fire indicators upwind of Delhi (when FIRMS data is present). These are a potential-source indicator only.
+- Baseline models (persistence and mean) on a **chronological** train/test split (train up to Apr 2024, test
+  after). Machine-learning models run when `requirements-ml.txt` is installed.
 
-## What the results are — and are not
-| Output | Epistemic status |
+### 4.4 Dashboard (`dashboard/app.py`)
+Streamlit and Plotly, with tabs for Overview, Seasonal, Meteorology & fires, Episodes, Models and About &
+limits. It shows **only** pipeline outputs, and labels each chart as descriptive, correlation or prediction.
+
+### 4.5 AWS architecture (`aws/`)
+Defined with **AWS SAM** (`aws/template.yaml`) and deployed as one CloudFormation stack in `ap-southeast-2`:
+
+| AWS service | Role |
+|---|---|
+| **Amazon S3** | Stores the result JSON files. The bucket is private, encrypted with SSE-S3, and blocks all public access. |
+| **AWS Lambda** (Python 3.12) | `aws/functions/api/app.py` reads the requested result from S3 using a read-only IAM role (no keys in code) and returns it as JSON. |
+| **Amazon API Gateway** (HTTP API) | Public `GET` routes, throttled to 5 requests/s (burst 10) as a cost guard-rail |
+| **AWS SAM CLI / CloudFormation** | One-command, repeatable deployment and teardown |
+
+The dashboard's **"Read from AWS API"** switch makes the same app read from the cloud instead of local files.
+
+## 5. Repository layout
+```
+aws/            SAM template, Lambda function, sample event
+dashboard/      Streamlit app
+docs/           RUNBOOK.md (step-by-step commands), research notes
+research/       Dataset audit, research questions, literature to-do
+scripts/        upload_results.py (results → S3)
+src/            ingestion, preprocessing, analysis, attribution, models, pipeline, CLI
+tests/          pytest suite (44 tests: ingestion, cleaning, provenance, pipeline, Lambda handler)
+```
+
+## 6. Run it yourself (Windows PowerShell; full detail in `docs/RUNBOOK.md`)
+```powershell
+py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pytest -q
+
+$env:XKDR_API_KEY = "your_key"                      # free: https://airquality.xkdr.org/signup
+python -m src.cli fetch-xkdr   --start 2022-01-01 --end 2024-12-31
+python -m src.cli process-xkdr --start 2022-01-01 --end 2024-12-31 --min-stations 5
+python -m src.cli fetch-meteo  --start 2022-01-01 --end 2024-12-31
+python -m src.cli fetch-pblh-cds --start 2023-12-01 --end 2024-07-31   # needs a free CDS account, see RUNBOOK
+python -m src.cli analyze
+python -m streamlit run dashboard\app.py
+```
+**Deploy the API to AWS** (needs AWS CLI and SAM CLI):
+```powershell
+aws login --region ap-southeast-2
+cd aws; sam validate; sam deploy --guided; cd ..
+python scripts\upload_results.py <ResultsBucketName from the deploy output>
+$env:DHUAANDHYAN_API_URL = "<ApiUrl from the deploy output>"
+python -m streamlit run dashboard\app.py
+```
+To tear it down: empty the bucket, then run `sam delete`.
+
+## 7. What the results are, and are not
+
+| Output | What it is |
 |---|---|
 | Seasonal means, episodes | Descriptive |
-| Spearman correlations, tertile contrasts | **Correlation** (confounded by season and shared weather) |
-| Models with chronological holdout | **Prediction / explained variance** — not causal |
+| Spearman correlations, tertile contrasts | **Correlation**, confounded by season and shared weather |
+| Models with a chronological holdout | **Prediction / explained variance**, not causation |
 | Fires upwind of Delhi | **Potential source indicator** only (single-point mean wind, not a trajectory) |
-| Quantitative source apportionment | **Not done** — needs speciation or a validated model |
-Nothing here shows that wind direction or a fire count *proves* a source.
-Limitations are written into `results/summary.json` and shown in the dashboard.
+| Quantitative source apportionment | **Not done.** It needs chemical speciation or a validated transport model. |
+
+Other limitations: PM2.5 is a city-wide mean of the monitors available, and coverage varies. Weather comes
+from one ~25 km reanalysis grid point, not from the monitors. CPCB labels its readings preliminary. No
+secondary-aerosol chemistry is included. **Nothing here shows that wind direction or a fire count proves a
+source.**
+
+## 8. What's next (after the hackathon)
+- HYSPLIT back-trajectories, to replace single-point wind with real air-mass paths
+- Fire data (NASA FIRMS) in the main results, and a test of whether it adds predictive skill beyond weather
+- More cities across the Indo-Gangetic Plain, and station-level (not only city-mean) analysis
+- A proper literature review, before making any scientific claim (`research/literature_review.md`)
+- Hosting the dashboard publicly
+
+## 9. How this was built
+I'm Akshara, and I built this solo during Winter Hacks, between 17 and 20 Dec 2026. I chose the problem and
+the research question, decided to use only open, citable data and to be explicit about correlation versus
+causation, and made the calls along the way. Those included excluding US Embassy monitors, requiring 5
+stations per day, and filling the PBLH gap only from official ERA5 rather than interpolating. I ran every
+download and analysis on my own machine, and I deployed the AWS stack myself.
+
+**AI tools used:** I used **Claude (Anthropic) through Claude Code** as a pair programmer. It wrote much of
+the code, diagnosed the Open-Meteo PBLH gap, and helped with the AWS deployment and this README. I reviewed
+the code and outputs, and I'm responsible for the result. Commits co-authored by Claude are labelled as such.
+
+**Open-source libraries:** pandas, NumPy, SciPy, Plotly, Streamlit, requests, boto3, cdsapi, pytest.
