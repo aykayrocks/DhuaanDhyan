@@ -1,0 +1,26 @@
+# Virtual environments
+.venv/
+venv/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+# Data and results (never commit raw or generated data)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+results/*
+!results/.gitkeep
+# Secrets
+.env
+*.pem
+.aws/
+credentials
+# AWS SAM build output
+.aws-sam/
+samconfig.toml
+# Editor / OS
+.vscode/
+.DS_Store
