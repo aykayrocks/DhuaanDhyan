@@ -1,0 +1,8 @@
+# Dashboard theme: smog ivory background, charcoal text, brick accent.
+[theme]
+base = "light"
+primaryColor = "#9C3D2E"
+backgroundColor = "#F4F1EA"
+secondaryBackgroundColor = "#EAE5D9"
+textColor = "#24221F"
+font = "sans serif"
