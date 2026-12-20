@@ -20,7 +20,9 @@ DhuaanDhyan brings these dimensions into a common analytical workflow to investi
 
 - **Live API (AWS):** https://b3zp078qob.execute-api.ap-southeast-2.amazonaws.com/summary
   (other routes: `/health`, `/seasonal`, `/correlations`, `/conditional`, `/episodes`, `/model`, `/timeseries`)
-- **Dashboard:** Streamlit app in `dashboard/app.py`. It can read from local files or from the AWS API.
+- **Dashboard:** Streamlit app in `dashboard/app.py`. It can read from local files or from the AWS API. See [4.4 Dashboard](#44-dashboard-dashboardapppy).
+
+![DhuaanDhyan dashboard, Overview page](docs/images/dashboard_overview.jpg)
 
 ---
 
@@ -94,6 +96,11 @@ agree within 1.3 m (r = 0.99999). Details: `research/dataset_audit.md` and `summ
 Raw and processed data are **not** committed, because of size and licence terms. The commands in section 6
 download them again.
 
+**Images.** Dashboard header photo: [*Delhi air pollution 2019*](https://commons.wikimedia.org/wiki/File:Delhi_air_pollution_2019.jpg)
+by Prami.ap90, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via Wikimedia Commons (resized).
+Logo: drawn by the project author over a photo of India Gate from Invest India's
+[*Project Breathe* blog post](https://www.investindia.gov.in/team-india-blogs/project-breathe-resolving-delhis-pollution-through-technology-and-innovation).
+
 ## 4. How it works
 
 ```
@@ -130,8 +137,28 @@ download them again.
   after). Ridge regression and Random Forest (scikit-learn, `requirements-ml.txt`), with permutation importance. (On Windows machines with an Application Control policy, scikit-learn's compiled files can be blocked. The published results were produced by the same `analyze` command, on the same input files, in a Linux environment.)
 
 ### 4.4 Dashboard (`dashboard/app.py`)
-Streamlit and Plotly, with tabs for Overview, Seasonal, Meteorology & fires, Episodes, Models and About &
-limits. It shows **only** pipeline outputs, and labels each chart as descriptive, correlation or prediction.
+An interactive Streamlit and Plotly app. It shows **only** pipeline outputs (`results/*.json`, or the same files served
+by the AWS API), and labels each chart as descriptive, correlation or prediction. PM2.5 colours follow the CPCB
+National AQI categories for 24-hour PM2.5 (Good 0–30 up to Severe 250+), so a colour always means the same thing.
+
+| Page | What it shows |
+|---|---|
+| **Overview** | Headline numbers (days analysed, mean and highest daily PM2.5, study period), three key findings computed from the results, and the daily city-mean PM2.5 series with CPCB category bands shaded behind it. |
+| **Seasonal** | Mean PM2.5 for winter, pre-monsoon, monsoon and post-monsoon, coloured by CPCB category, with medians, 90th percentiles and the share of days above the NAAQS. |
+| **Meteorology & fires** | Spearman correlations between PM2.5 and each weather variable for all days, winter only, or non-winter, plus median PM2.5 in low, middle and high tertiles of each condition. |
+| **Episodes** | Every run of 3+ days above the CPCB "very poor" line, with its peak and the mean weather during it. |
+| **Models** | Chronological train/test results for the baselines, Ridge and Random Forest, with permutation importance. |
+| **About & limits** | Limitations, what is not claimed, and data and image credits. |
+
+**Data source switch.** In the sidebar, **"Read from AWS API"** makes the same app read from the live API instead of
+local files. Leave it off to read `results/` on your machine. Setting `DHUAANDHYAN_API_URL` turns it on by default.
+
+**Run it** (from the repository root, so the theme in `.streamlit/config.toml` is picked up):
+```powershell
+python -m streamlit run dashboard\app.py
+```
+
+![Dashboard key findings and daily PM2.5 series](docs/images/dashboard_findings.jpg)
 
 ### 4.5 AWS architecture (`aws/`)
 Defined with **AWS SAM** (`aws/template.yaml`) and deployed as one CloudFormation stack in `ap-southeast-2`:
@@ -148,7 +175,7 @@ The dashboard's **"Read from AWS API"** switch makes the same app read from the 
 ## 5. Repository layout
 ```
 aws/            SAM template, Lambda function, sample event
-dashboard/      Streamlit app
+dashboard/      Streamlit app (app.py) and its images (assets/)
 docs/           RUNBOOK.md (step-by-step commands), research notes
 research/       Dataset audit, research questions, literature to-do
 scripts/        upload_results.py (results → S3)
