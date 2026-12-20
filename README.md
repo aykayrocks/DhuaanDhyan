@@ -32,7 +32,7 @@ traffic, firecrackers, or "the weather". In reality, three things interact:
 
 | Factor | What it means | Data used here |
 |---|---|---|
-| **A. Emissions** | What is put into the air | Ground monitors (CPCB). Satellite fire detections (NASA FIRMS) are optional. |
+| **A. Emissions** | What is put into the air | Ground monitors (CPCB). Satellite fire detections (NASA FIRMS). |
 | **B. Transport** | Where the wind carries it | Wind speed and direction from ERA5 reanalysis |
 | **C. Accumulation** | Whether it gets trapped near the ground | Boundary-layer height (PBLH), ventilation coefficient (PBLH × wind), temperature, humidity, rain |
 
@@ -54,6 +54,9 @@ is winter, and do days with stagnant, shallow air really line up with the worst 
 | Non-winter Spearman correlation: rain / humidity | ρ = **−0.68 / −0.65** |
 | Same-day weather model, tested on Apr–Dec 2024 (Random Forest, R²) | **0.67** with PBLH/ventilation, 0.64 without (Ridge: 0.54 / 0.52) |
 | "Tomorrow = today" persistence baseline (R²) | **0.81** |
+| Winter median PM2.5 on days with the most vs fewest satellite fires upwind (3-day window) | **194** vs **158** µg/m³ |
+| November vs May: average fire count (previous 3 days, within 600 km) and mean PM2.5 | **2,606 fires, 224 µg/m³** vs **1,929 fires, 79 µg/m³** |
+| Random Forest R² when fire counts are added to weather | **0.70** (from 0.64) |
 
 **In plain words:** in winter, the worst days come with still air and a shallow mixing layer, so pollution
 has nowhere to go. Outside winter, rain is what clears the air, and better ventilation does *not* lower
@@ -66,6 +69,13 @@ strongest predictor by far is the time of year (the seasonal cycle), followed by
 A simple "today = yesterday" rule still does better (R² 0.81), because pollution builds up over several days.
 The models are there to measure how much weather is *associated* with PM2.5. They are not a forecasting tool.
 
+**Fires (NASA FIRMS, 269,741 VIIRS detections in Punjab, Haryana, Delhi, western UP and the foothills, 2022–2024):**
+in winter, the third of days with the most fires upwind of Delhi have a median PM2.5 of 194 µg/m³, against 158
+on days with the fewest. Fire counts improve the model a little (R² 0.64 → 0.70). The clearest lesson is about
+**interaction**. May has almost as many fires as November, but PM2.5 is half as high (79 vs 224 µg/m³),
+because in May the boundary layer is deep and the air disperses what is emitted. Emissions matter most
+when the weather traps them. Fire counts are a *potential source indicator*, not a measured contribution.
+
 ## 3. Datasets (all open; please credit them)
 
 | Dataset | What we use | Where it comes from | Licence / citation |
@@ -73,7 +83,7 @@ The models are there to measure how much weather is *associated* with PM2.5. The
 | **India Air Quality Database** (XKDR Forum) | Hourly PM2.5 from **CPCB CAAQM** government monitoring stations, `city=Delhi`, 2022–2024 (≈ 950,000 hourly rows, 39 stations). US Embassy monitors are deliberately excluded. | API: https://airquality.xkdr.org (free personal key: https://airquality.xkdr.org/signup) | CC BY 4.0. Patnaik, A. (2026), *India Air Quality Database*, XKDR Forum, [doi:10.5281/zenodo.24869180](https://doi.org/10.5281/zenodo.24869180). Underlying data: Central Pollution Control Board (CPCB). |
 | **ERA5 reanalysis via Open-Meteo** | Hourly temperature, humidity, wind, pressure, rain and boundary-layer height at one point in central Delhi (28.6139 N, 77.2090 E) | Open-Meteo Historical Weather API: https://open-meteo.com/en/docs/historical-weather-api | CC BY 4.0 (Open-Meteo). ERA5 by Copernicus Climate Change Service / ECMWF. |
 | **ERA5 hourly data on single levels** (Copernicus CDS) | Boundary-layer height **only** for Jan–Jun 2024, where Open-Meteo's archive has a hole (4,368 hours) | Copernicus Climate Data Store: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels. Part was read from Google's public ARCO-ERA5 copy of the same field: https://github.com/google-research/arco-era5 | Copernicus licence. Hersbach et al. (2023), [doi:10.24381/cds.adbb2d47](https://doi.org/10.24381/cds.adbb2d47) |
-| **NASA FIRMS** (optional, not used in the current results) | VIIRS active-fire detections over Punjab, Haryana, Delhi and western UP | https://firms.modaps.eosdis.nasa.gov (free MAP_KEY) | NASA open data |
+| **NASA FIRMS** | VIIRS active-fire detections over Punjab, Haryana, Delhi and western UP | https://firms.modaps.eosdis.nasa.gov (free MAP_KEY) | NASA open data |
 
 **How the PBLH gap was found and filled:** Open-Meteo returns no boundary-layer height for 1 Jan – 30 Jun 2024
 for *any* ERA5 model option, and the same hole appears in London, New York and Sydney. So it is a gap in
@@ -89,7 +99,7 @@ download them again.
 ```
  XKDR / CPCB hourly PM2.5 ─┐
  ERA5 meteorology ─────────┼─► clean ─► daily ─► analysis ─► results/*.json ─┬─► Streamlit dashboard (local)
- (NASA FIRMS, optional) ───┘  (provenance,              (seasonal, episodes,  │
+ NASA FIRMS fires ─────────┘  (provenance,              (seasonal, episodes,  │
                                exclusions logged)       correlations, models)  └─► S3 ─► Lambda ─► API Gateway
                                                                                        (deployed with AWS SAM)
 ```
@@ -117,7 +127,7 @@ download them again.
   because season confounds almost everything.
 - Fire indicators upwind of Delhi (when FIRMS data is present). These are a potential-source indicator only.
 - Baseline models (persistence and mean) on a **chronological** train/test split (train up to Apr 2024, test
-  after). Ridge regression and Random Forest (scikit-learn, `requirements-ml.txt`), with permutation importance.
+  after). Ridge regression and Random Forest (scikit-learn, `requirements-ml.txt`), with permutation importance. (On Windows machines with an Application Control policy, scikit-learn's compiled files can be blocked. The published results were produced by the same `analyze` command, on the same input files, in a Linux environment.)
 
 ### 4.4 Dashboard (`dashboard/app.py`)
 Streamlit and Plotly, with tabs for Overview, Seasonal, Meteorology & fires, Episodes, Models and About &
@@ -187,7 +197,7 @@ source.**
 
 ## 8. What's next (after the hackathon)
 - HYSPLIT back-trajectories, to replace single-point wind with real air-mass paths
-- Fire data (NASA FIRMS) in the main results, and a test of whether it adds predictive skill beyond weather
+- Fire analysis with real back-trajectories, and the hill/forest fires in the search box separated from crop fires
 - More cities across the Indo-Gangetic Plain, and station-level (not only city-mean) analysis
 - A proper literature review, before making any scientific claim (`research/literature_review.md`)
 - Hosting the dashboard publicly
