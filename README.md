@@ -52,11 +52,19 @@ is winter, and do days with stagnant, shallow air really line up with the worst 
 | Winter median PM2.5 on the least-ventilated third vs the best-ventilated third | **203** vs **118** µg/m³ |
 | Winter Spearman correlation with PM2.5: wind speed / ventilation / PBLH | ρ = **−0.56 / −0.51 / −0.34** |
 | Non-winter Spearman correlation: rain / humidity | ρ = **−0.68 / −0.65** |
+| Same-day weather model, tested on Apr–Dec 2024 (Random Forest, R²) | **0.67** with PBLH/ventilation, 0.64 without (Ridge: 0.54 / 0.52) |
+| "Tomorrow = today" persistence baseline (R²) | **0.81** |
 
 **In plain words:** in winter, the worst days come with still air and a shallow mixing layer, so pollution
 has nowhere to go. Outside winter, rain is what clears the air, and better ventilation does *not* lower
 PM2.5. That hints that dust and transported pollution matter more in those months. These are
 **associations**, not proof of causes (see section 7).
+
+**Models:** weather alone, on the same day, explains about two-thirds of day-to-day PM2.5 variation on unseen
+later dates (R² 0.67). Adding boundary-layer height and ventilation improves this slightly (from 0.64). The
+strongest predictor by far is the time of year (the seasonal cycle), followed by temperature, rain and wind.
+A simple "today = yesterday" rule still does better (R² 0.81), because pollution builds up over several days.
+The models are there to measure how much weather is *associated* with PM2.5. They are not a forecasting tool.
 
 ## 3. Datasets (all open; please credit them)
 
@@ -109,7 +117,7 @@ download them again.
   because season confounds almost everything.
 - Fire indicators upwind of Delhi (when FIRMS data is present). These are a potential-source indicator only.
 - Baseline models (persistence and mean) on a **chronological** train/test split (train up to Apr 2024, test
-  after). Machine-learning models run when `requirements-ml.txt` is installed.
+  after). Ridge regression and Random Forest (scikit-learn, `requirements-ml.txt`), with permutation importance.
 
 ### 4.4 Dashboard (`dashboard/app.py`)
 Streamlit and Plotly, with tabs for Overview, Seasonal, Meteorology & fires, Episodes, Models and About &
