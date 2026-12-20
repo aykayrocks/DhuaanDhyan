@@ -18,6 +18,7 @@ During Delhi's winter, low wind speeds, shallow planetary boundary layers and st
 
 DhuaanDhyan brings these dimensions into a common analytical workflow to investigate how they coincide during severe pollution episodes.
 
+- **Live dashboard:** https://dhuaandhyan.streamlit.app (hosted on Streamlit Community Cloud, reading its data from the AWS API below)
 - **Live API (AWS):** https://b3zp078qob.execute-api.ap-southeast-2.amazonaws.com/summary
   (other routes: `/health`, `/seasonal`, `/correlations`, `/conditional`, `/episodes`, `/model`, `/timeseries`)
 - **Dashboard:** Streamlit app in `dashboard/app.py`. It can read from local files or from the AWS API. See [4.4 Dashboard](#44-dashboard-dashboardapppy).
