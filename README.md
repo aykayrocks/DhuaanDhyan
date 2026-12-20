@@ -1,11 +1,22 @@
-# DhuaanDhyan (धुआँ ध्यान) · Why does Delhi's winter air turn toxic?
+# DhuaanDhyan (धुआँ ध्यान) 
 
 *"Dhuaan" means smoke, and "dhyan" means attention.*
 
-DhuaanDhyan is a research prototype built for **WeMakeDevs × AWS Winter Hacks 2026** (17–20 Dec 2026). It
-puts three years of real, open air-quality and weather data for Delhi side by side, so you can see **which
-conditions come with the city's worst winter pollution**. It is also careful to say what the data can and
-cannot prove.
+DhuaanDhyan is a research prototype built for **WeMakeDevs × AWS Winter Hacks 2026**. It goes beyond measuring Delhi's pollution. It dwells into understanding the conditions that allow it to accumulate.
+
+DhuaanDhyan is an environmental intelligence and research prototype that investigates severe winter PM2.5 episodes in Delhi by examining the interaction between pollution levels, meteorological conditions, atmospheric dispersion and potential regional emission indicators.
+
+Most air-quality applications answer a straightforward question: How polluted is the air right now?
+
+DhuaanDhyan explores a different question:
+
+Why does pollution become so severe during certain periods, especially during winters and what environmental conditions contribute to its accumulation?
+
+A high PM2.5 reading alone cannot explain a pollution episode. The concentration of particulate matter near the surface is influenced not only by emissions, but also by how pollutants are transported, dispersed and accumulated within the atmosphere.
+
+During Delhi's winter, low wind speeds, shallow planetary boundary layers and stagnant atmospheric conditions can restrict pollutant dispersion. Regional biomass-burning activity may introduce additional emissions, while atmospheric chemistry can contribute to secondary particulate formation.
+
+DhuaanDhyan brings these dimensions into a common analytical workflow to investigate how they coincide during severe pollution episodes.
 
 - **Live API (AWS):** https://b3zp078qob.execute-api.ap-southeast-2.amazonaws.com/summary
   (other routes: `/health`, `/seasonal`, `/correlations`, `/conditional`, `/episodes`, `/model`, `/timeseries`)
@@ -172,16 +183,3 @@ source.**
 - More cities across the Indo-Gangetic Plain, and station-level (not only city-mean) analysis
 - A proper literature review, before making any scientific claim (`research/literature_review.md`)
 - Hosting the dashboard publicly
-
-## 9. How this was built
-I'm Akshara, and I built this solo during Winter Hacks, between 17 and 20 Dec 2026. I chose the problem and
-the research question, decided to use only open, citable data and to be explicit about correlation versus
-causation, and made the calls along the way. Those included excluding US Embassy monitors, requiring 5
-stations per day, and filling the PBLH gap only from official ERA5 rather than interpolating. I ran every
-download and analysis on my own machine, and I deployed the AWS stack myself.
-
-**AI tools used:** I used **Claude (Anthropic) through Claude Code** as a pair programmer. It wrote much of
-the code, diagnosed the Open-Meteo PBLH gap, and helped with the AWS deployment and this README. I reviewed
-the code and outputs, and I'm responsible for the result. Commits co-authored by Claude are labelled as such.
-
-**Open-source libraries:** pandas, NumPy, SciPy, Plotly, Streamlit, requests, boto3, cdsapi, pytest.
